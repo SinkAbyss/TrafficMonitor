@@ -4,31 +4,29 @@
 
 void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
 {
-    ::GetWindowRect(m_hNotify, m_rcNotify);
+    if (!::GetWindowRect(m_hNotify, m_rcNotify))
+        m_rcNotify.SetRectEmpty();
+    else
+        m_rcNotify.OffsetRect(-m_rcTaskbar.left, -m_rcTaskbar.top);
     ::GetWindowRect(m_hStart, m_rcStart);
     m_rcStart.MoveToXY(m_rcStart.left - m_rcTaskbar.left, m_rcStart.top - m_rcTaskbar.top);
 
     //设置窗口大小
     m_rect.right = m_rect.left + m_window_width;
     m_rect.bottom = m_rect.top + m_window_height;
-    if (force_adjust || m_rcNotify.Width() != m_last_notify_width || m_rcStart.left != m_last_start_pos)   //如果最小化窗口的宽度改变了，重新设置任务栏窗口的位置
+    // 通知区宽度不变时，分辨率或任务栏位置变化也可能改变可用空间。
+    const int notify_x = m_rcNotify.IsRectEmpty() ? 0 : m_rcNotify.left;
+    if (force_adjust || notify_x != m_last_notify_x || m_rcTaskbar.Width() != m_last_taskbar_width ||
+        m_rcStart.left != m_last_start_pos)
     {
-        m_last_notify_width = m_rcNotify.Width();
+        m_last_notify_x = notify_x;
+        m_last_taskbar_width = m_rcTaskbar.Width();
         m_last_start_pos = m_rcStart.left;
         //任务窗口显示在右侧时，或者Windows11下任务栏左对齐时
         //（Windows11下，如果任务栏设置为左对齐，即使在“任务栏窗口设置”中设置了任务窗口显示在左边，窗口仍然显示在右边）
         if (!theApp.m_taskbar_data.tbar_wnd_on_left || !CWindowsSettingHelper::IsTaskbarCenterAlign())
         {
-            ////靠近任务栏图标的情况
-            //if (theApp.m_taskbar_data.tbar_wnd_snap && IsTaskbarCloseToIconEnable(theApp.m_taskbar_data.tbar_wnd_on_left))
-            //{
-            //    m_rect.MoveToX(m_rcMin.right + 2);
-            //}
-            ////靠近通知区的情况
-            //else
-            //{
-            //通知区窗口的水平位置
-            int notify_x_pos = m_rcNotify.left;
+            int notify_x_pos = notify_x;
             //没有获取到通知区位置的情况
             if (notify_x_pos == 0)
             {
@@ -44,7 +42,6 @@ void CWin11TaskbarDlg::AdjustTaskbarWndPos(bool force_adjust)
                 m_rect.MoveToX(notify_x_pos - m_rect.Width() + 2 - DPI(theApp.m_taskbar_data.taskbar_left_space_win11));
             else
                 m_rect.MoveToX(notify_x_pos - m_rect.Width() + 2);
-            //}
         }
         //任务栏窗口显示在左侧时
         else
@@ -90,7 +87,6 @@ void CWin11TaskbarDlg::InitTaskbarWnd()
 {
     m_hNotify = ::FindWindowEx(m_hTaskbar, 0, L"TrayNotifyWnd", NULL);
     m_hStart = ::FindWindowEx(m_hTaskbar, nullptr, L"Start", NULL);
-    ::GetWindowRect(m_hNotify, m_rcNotify);
 }
 
 void CWin11TaskbarDlg::ResetTaskbarPos()
